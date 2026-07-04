@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>TECHFEST '26 — Every circuit lit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#070b09;
+    --panel:#0d1512cc;
+    --panel-solid:#0f1a15;
+    --cyan:#5ef2c4;
+    --amber:#ffb454;
+    --violet:#9d8bff;
+    --ink:#e7f3ec;
+    --dim:#7c9186;
+    --line:rgba(94,242,196,0.16);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--void);
+    color:var(--ink);
+    font-family:'Sora', sans-serif;
+    overflow-x:hidden;
+    cursor:none;
+  }
+  ::selection{background:var(--cyan); color:#04120b;}
+  .mono{font-family:'JetBrains Mono', monospace;}
+  a{color:inherit; text-decoration:none;}
+  button{font-family:inherit; background:none; border:none; color:inherit; cursor:none;}
+ 
+  #scene-canvas{
+    position:fixed; inset:0; width:100%; height:100%;
+    z-index:0; display:block;
+  }
+ 
+  /* ---------- custom cursor ---------- */
+  #cursor{
+    position:fixed; top:0; left:0; width:22px; height:22px;
+    border:1px solid var(--cyan); border-radius:50%;
+    transform:translate(-50%,-50%);
+    pointer-events:none; z-index:999;
+    transition:width .18s, height .18s, border-color .18s, background .18s;
+    mix-blend-mode:screen;
+  }
+  #cursor.hover{ width:52px; height:52px; background:rgba(94,242,196,0.12); border-color:var(--amber);}
+  #cursor::after{
+    content:''; position:absolute; top:50%; left:50%; width:3px; height:3px;
+    background:var(--cyan); border-radius:50%; transform:translate(-50%,-50%);
+  }
+  @media (hover:none){ #cursor{display:none;} body{cursor:auto;} button,a{cursor:pointer;} }
+ 
+  /* ---------- loader ---------- */
+  #loader{
+    position:fixed; inset:0; z-index:1000; background:var(--void);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+    transition:opacity .8s ease, visibility .8s ease;
+  }
+  #loader .tag{color:var(--dim); font-size:11px; letter-spacing:.3em;}
+  #loader-bar{width:220px; height:2px; background:#16261f; position:relative; overflow:hidden;}
+  #loader-fill{position:absolute; left:0; top:0; height:100%; width:0%; background:var(--cyan); box-shadow:0 0 12px var(--cyan);}
+  #loader-pct{font-size:13px; color:var(--cyan);}
+  #loader.done{opacity:0; visibility:hidden;}
+ 
+  /* ---------- layout scaffolding ---------- */
+  .wrap{position:relative; z-index:2; pointer-events:none;}
+  section{position:relative; width:100%; padding:0 8vw;}
+  .stage{min-height:100vh; display:flex; flex-direction:column; justify-content:center;}
+ 
+  nav{
+    position:fixed; top:0; left:0; width:100%; z-index:50;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:26px 8vw; pointer-events:none;
+    mix-blend-mode:normal;
+  }
+  nav .brand{font-size:14px; font-weight:700; letter-spacing:.15em; pointer-events:auto;}
+  nav .brand span{color:var(--cyan);}
+  nav .navlink{
+    pointer-events:auto; font-size:11px; letter-spacing:.2em; color:var(--dim);
+    border:1px solid #1c2b23; padding:10px 18px; transition:.25s;
+  }
+  nav .navlink:hover{color:var(--void); background:var(--cyan); border-color:var(--cyan);}
+ 
+  .eyebrow{
+    font-size:11px; letter-spacing:.35em; color:var(--cyan); margin-bottom:18px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .eyebrow::before{content:''; width:22px; height:1px; background:var(--cyan);}
+ 
+  h1,h2,h3{font-family:'JetBrains Mono', monospace; line-height:1.05; font-weight:700;}
+ 
+  /* ---------- hero ---------- */
+  #hero{padding-top:0;}
+  #hero h1{
+    font-size:clamp(48px, 10vw, 130px); letter-spacing:-.02em;
+    text-shadow:0 0 40px rgba(94,242,196,.25);
+  }
+  #hero h1 .glitch{color:var(--cyan);}
+  #hero p.sub{
+    margin-top:22px; max-width:520px; color:var(--dim); font-size:16px; line-height:1.7;
+  }
+  .scrollcue{
+    position:absolute; bottom:48px; left:8vw; display:flex; align-items:center; gap:12px;
+    font-size:11px; letter-spacing:.25em; color:var(--dim);
+  }
+  .scrollcue .bar{width:1px; height:34px; background:linear-gradient(var(--cyan), transparent); animation:scrolldown 1.8s infinite;}
+  @keyframes scrolldown{0%{transform:scaleY(0); transform-origin:top;} 50%{transform:scaleY(1); transform-origin:top;} 50.01%{transform-origin:bottom;} 100%{transform:scaleY(0); transform-origin:bottom;}}
+ 
+  /* ---------- panel (glass) ---------- */
+  .panel{
+    pointer-events:auto;
+    background:var(--panel);
+    border:1px solid var(--line);
+    backdrop-filter:blur(14px);
+    padding:44px;
+    max-width:560px;
+  }
+  .panel h2{font-size:clamp(28px,4vw,44px); margin-bottom:20px;}
+  .panel p{color:var(--dim); font-size:15.5px; line-height:1.8; font-weight:300;}
+  .panel p + p{margin-top:14px;}
+ 
+  #about{justify-content:center;}
+  #about .panel{margin-left:auto;}
+ 
+  /* ---------- events ---------- */
+  #events{min-height:230vh;}
+  #events .head{padding-top:14vh; pointer-events:auto;}
+  #events .head h2{font-size:clamp(32px,5vw,54px); max-width:640px;}
+  #events .head p{color:var(--dim); margin-top:16px; max-width:480px; font-size:15px;}
+  .event-hint{
+    position:sticky; top:78vh; pointer-events:none;
+    display:flex; justify-content:flex-end; padding-right:2vw;
+  }
+  .event-hint span{
+    pointer-events:auto; font-size:11px; letter-spacing:.2em; color:var(--dim);
+    border:1px dashed #1c2b23; padding:10px 16px; background:var(--panel);
+  }
+ 
+  /* ---------- modal ---------- */
+  #modal-overlay{
+    position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center;
+    background:rgba(4,8,6,0.72); backdrop-filter:blur(6px);
+    opacity:0; visibility:hidden; transition:opacity .35s ease, visibility .35s ease;
+    pointer-events:none;
+  }
+  #modal-overlay.open{opacity:1; visibility:visible; pointer-events:auto;}
+  #modal{
+    width:min(480px,86vw); background:var(--panel-solid); border:1px solid var(--line);
+    padding:40px; position:relative; transform:translateY(16px) scale(.98); transition:transform .35s ease;
+    box-shadow:0 30px 80px rgba(0,0,0,.5);
+  }
+  #modal-overlay.open #modal{transform:translateY(0) scale(1);}
+  #modal .tag{font-size:11px; letter-spacing:.25em; margin-bottom:14px;}
+  #modal h3{font-size:30px; margin-bottom:16px;}
+  #modal p{color:var(--dim); font-size:15px; line-height:1.75; margin-bottom:22px;}
+  #modal .meta{display:flex; gap:24px; margin-bottom:22px;}
+  #modal .meta div{font-size:11px; color:var(--dim); letter-spacing:.1em;}
+  #modal .meta strong{display:block; color:var(--ink); font-size:16px; font-family:'JetBrains Mono';margin-top:4px;}
+  #modal-close{
+    position:absolute; top:20px; right:20px; width:34px; height:34px; border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center; font-size:16px; pointer-events:auto;
+  }
+  #modal-close:hover{background:var(--cyan); color:var(--void);}
+  .modal-cta{pointer-events:auto; display:inline-block; border:1px solid var(--cyan); color:var(--cyan); padding:12px 22px; font-size:12px; letter-spacing:.15em;}
+  .modal-cta:hover{background:var(--cyan); color:var(--void);}
+ 
+  /* ---------- timeline ---------- */
+  #timeline{min-height:120vh; display:flex; align-items:center;}
+  #timeline .tl-wrap{width:100%; pointer-events:auto;}
+  #timeline .head{margin-bottom:56px;}
+  .tl-row{display:grid; grid-template-columns:120px 1fr; gap:24px; border-top:1px solid var(--line); padding:26px 0;}
+  .tl-row:first-of-type{border-top:1px solid var(--line);}
+  .tl-day{font-size:12px; letter-spacing:.2em; color:var(--cyan);}
+  .tl-items{display:flex; flex-wrap:wrap; gap:10px;}
+  .tl-item{
+    background:var(--panel); border:1px solid var(--line); padding:10px 16px; font-size:13px; color:var(--ink);
+    display:flex; gap:10px; align-items:baseline;
+  }
+  .tl-item .t{color:var(--dim); font-size:11px; font-family:'JetBrains Mono';}
+ 
+  /* ---------- stats ---------- */
+  #stats{min-height:90vh; align-items:center; display:flex;}
+  .readout{
+    pointer-events:auto; width:100%; border:1px solid var(--line); background:var(--panel);
+    padding:36px; display:grid; grid-template-columns:repeat(4,1fr); gap:20px;
+  }
+  .readout .cell{border-left:1px solid var(--line); padding-left:20px;}
+  .readout .cell:first-child{border-left:none; padding-left:0;}
+  .readout .num{font-size:clamp(28px,4vw,46px); font-family:'JetBrains Mono'; color:var(--cyan); font-weight:700;}
+  .readout .lbl{font-size:11px; letter-spacing:.2em; color:var(--dim); margin-top:8px;}
+ 
+  /* ---------- CTA / footer ---------- */
+  #cta{min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;}
+  #cta h2{font-size:clamp(40px,9vw,110px); margin-bottom:22px;}
+  #cta p{color:var(--dim); max-width:460px; margin-bottom:36px;}
+  .big-cta{
+    pointer-events:auto; font-size:14px; letter-spacing:.2em; padding:20px 46px;
+    background:var(--cyan); color:var(--void); font-weight:700; position:relative; overflow:hidden;
+  }
+  .big-cta:hover{background:var(--amber);}
+  footer{
+    pointer-events:auto; padding:40px 8vw 32px; display:flex; justify-content:space-between; align-items:center;
+    color:var(--dim); font-size:11px; letter-spacing:.1em; flex-wrap:wrap; gap:12px;
+  }
+  footer a{border-bottom:1px solid transparent;}
+  footer a:hover{border-color:var(--dim);}
+ 
+  .reveal{opacity:0; transform:translateY(28px); transition:opacity .8s ease, transform .8s ease;}
+  .reveal.in{opacity:1; transform:translateY(0);}
+ 
+  @media (max-width:720px){
+    section{padding:0 6vw;}
+    .panel{padding:28px; max-width:100%;}
+    .readout{grid-template-columns:repeat(2,1fr);}
+    .readout .cell:nth-child(3){border-left:none; padding-left:0;}
+    .tl-row{grid-template-columns:1fr;}
+    nav .navlink{font-size:10px; padding:8px 12px;}
+    #events{min-height:280vh;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto;}
+    .scrollcue .bar{animation:none;}
+  }
+</style>
+</head>
+<body>
+ 
+<canvas id="scene-canvas"></canvas>
+<div id="cursor"></div>
+ 
+<div id="loader">
+  <div class="tag mono">INITIALIZING BOARD</div>
+  <div id="loader-bar"><div id="loader-fill"></div></div>
+  <div id="loader-pct" class="mono">0%</div>
+</div>
+ 
+<nav>
+  <div class="brand mono">TECHFEST<span>_26</span></div>
+  <a href="#cta" class="navlink mono" data-hover>REGISTER →</a>
+</nav>
+ 
+<div class="wrap">
+ 
+  <section id="hero" class="stage">
+    <div class="eyebrow mono">ANNUAL TECHNOLOGY FESTIVAL // 14–16 AUG</div>
+    <h1>POWER<br>ON<span class="glitch">.</span></h1>
+    <p class="sub">Three days. One board. Every circuit only lights up when something worth building runs through it. Scroll to fly the trace.</p>
+    <div class="scrollcue mono"><div class="bar"></div>SCROLL</div>
+  </section>
+ 
+  <section id="about" class="stage">
+    <div class="panel reveal">
+      <div class="eyebrow mono">THE BRIEF</div>
+      <h2>A bare board,<br>until you solder it.</h2>
+      <p>Techfest starts empty — no signal, no glow, just copper waiting for current. Everything you see moving through this page is a stand-in for what actually happens on site: ideas get routed, tested, shorted, and occasionally set alight.</p>
+      <p>Five tracks. One board. Bring something that draws current.</p>
+    </div>
+  </section>
+ 
+  <section id="events">
+    <div class="head reveal">
+      <div class="eyebrow mono">FIVE TRACKS</div>
+      <h2>Click a component to open its spec.</h2>
+      <p>Each one floating on the board ahead is a live track — hover to power it up, click for the full brief.</p>
+    </div>
+    <div class="event-hint"><span class="mono">◎ CLICK THE GLOWING PARTS</span></div>
+  </section>
+ 
+  <section id="timeline" class="stage">
+    <div class="tl-wrap">
+      <div class="head reveal">
+        <div class="eyebrow mono">RUN OF SHOW</div>
+        <h2>72 hours, three phases.</h2>
+      </div>
+      <div class="tl-row reveal">
+        <div class="tl-day mono">DAY 01<br>BOOT</div>
+        <div class="tl-items">
+          <div class="tl-item mono"><span class="t">09:00</span>Registration & board check-in</div>
+          <div class="tl-item mono"><span class="t">11:00</span>Track briefings + theme reveal</div>
+          <div class="tl-item mono"><span class="t">20:00</span>Opening keynote</div>
+        </div>
+      </div>
+      <div class="tl-row reveal">
+        <div class="tl-day mono">DAY 02<br>BUILD</div>
+        <div class="tl-items">
+          <div class="tl-item mono"><span class="t">ALL DAY</span>Build, train, prototype</div>
+          <div class="tl-item mono"><span class="t">15:00</span>Mentor rounds</div>
+          <div class="tl-item mono"><span class="t">23:00</span>Midnight debug lounge</div>
+        </div>
+      </div>
+      <div class="tl-row reveal">
+        <div class="tl-day mono">DAY 03<br>SHIP</div>
+        <div class="tl-items">
+          <div class="tl-item mono"><span class="t">10:00</span>Submissions lock</div>
+          <div class="tl-item mono"><span class="t">13:00</span>Live demos & judging</div>
+          <div class="tl-item mono"><span class="t">19:00</span>Results + closing surge</div>
+        </div>
+      </div>
+    </div>
+  </section>
+ 
+  <section id="stats">
+    <div class="readout reveal">
+      <div class="cell"><div class="num mono">1200+</div><div class="lbl mono">BUILDERS</div></div>
+      <div class="cell"><div class="num mono">₹8L</div><div class="lbl mono">IN PRIZES</div></div>
+      <div class="cell"><div class="num mono">60+</div><div class="lbl mono">COLLEGES</div></div>
+      <div class="cell"><div class="num mono">72H</div><div class="lbl mono">NON-STOP</div></div>
+    </div>
+  </section>
+ 
+  <section id="cta">
+    <div class="eyebrow mono" style="justify-content:center;">LAST CALL</div>
+    <h2 class="reveal">SHIP<br>SOMETHING.</h2>
+    <p class="reveal">Registration closes when the board is full. It fills fast.</p>
+    <a href="#" class="big-cta mono reveal" data-hover>REGISTER YOUR TEAM</a>
+  </section>
+ 
+  <footer>
+    <div class="mono">© 2026 TECHFEST — BUILT ON A BREADBOARD, HELD TOGETHER WITH SOLDER</div>
+    <div style="display:flex; gap:20px;">
+      <a href="#" class="mono" data-hover>INSTAGRAM</a>
+      <a href="#" class="mono" data-hover>DISCORD</a>
+      <a href="#" class="mono" data-hover>MAIL</a>
+    </div>
+  </footer>
+ 
+</div>
+ 
+<div id="modal-overlay">
+  <div id="modal">
+    <button id="modal-close">✕</button>
+    <div class="tag mono" id="modal-tag" style="color:var(--cyan);">TRACK</div>
+    <h3 id="modal-title" class="mono">Title</h3>
+    <div class="meta">
+      <div>FORMAT<strong id="modal-format" class="mono">—</strong></div>
+      <div>TEAM SIZE<strong id="modal-team" class="mono">—</strong></div>
+    </div>
+    <p id="modal-desc">Description</p>
+    <a href="#cta" class="modal-cta mono" data-hover>REGISTER FOR THIS TRACK</a>
+  </div>
+</div>
+ 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script>
+gsap.registerPlugin(ScrollTrigger);
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ 
+/* ================= CURSOR ================= */
+const cursor = document.getElementById('cursor');
+let mouseX=innerWidth/2, mouseY=innerHeight/2;
+window.addEventListener('mousemove', e=>{
+  mouseX=e.clientX; mouseY=e.clientY;
+  cursor.style.left=mouseX+'px'; cursor.style.top=mouseY+'px';
+});
+document.querySelectorAll('[data-hover]').forEach(el=>{
+  el.addEventListener('mouseenter', ()=>cursor.classList.add('hover'));
+  el.addEventListener('mouseleave', ()=>cursor.classList.remove('hover'));
+});
+ 
+/* ================= LOADER ================= */
+const loaderFill = document.getElementById('loader-fill');
+const loaderPct = document.getElementById('loader-pct');
+let prog = 0;
+const loadInt = setInterval(()=>{
+  prog += Math.random()*18;
+  if(prog>=100){ prog=100; clearInterval(loadInt); finishLoad(); }
+  loaderFill.style.width = prog+'%';
+  loaderPct.textContent = Math.floor(prog)+'%';
+}, 140);
+function finishLoad(){
+  setTimeout(()=>{
+    document.getElementById('loader').classList.add('done');
+    ScrollTrigger.refresh();
+    revealObserver();
+  }, 260);
+}
+ 
+/* ================= SCROLL REVEALS ================= */
+function revealObserver(){
+  document.querySelectorAll('.reveal').forEach(el=>{
+    ScrollTrigger.create({
+      trigger: el, start:'top 85%',
+      onEnter: ()=>el.classList.add('in'),
+      onEnterBack: ()=>el.classList.add('in'),
+    });
+  });
+}
+ 
+/* ================= THREE SCENE ================= */
+const canvas = document.getElementById('scene-canvas');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+ 
+const scene = new THREE.Scene();
+const VOID = 0x070b09;
+scene.fog = new THREE.FogExp2(VOID, 0.048);
+ 
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 200);
+ 
+const ambient = new THREE.AmbientLight(0x1c3327, 1.1);
+scene.add(ambient);
+const cyanLight = new THREE.PointLight(0x5ef2c4, 3.2, 26, 2);
+cyanLight.position.set(0,4,0);
+scene.add(cyanLight);
+const amberLight = new THREE.PointLight(0xffb454, 2.2, 22, 2);
+amberLight.position.set(3,3,-18);
+scene.add(amberLight);
+ 
+/* ---- glow sprite helper ---- */
+function makeGlowTexture(hex){
+  const c = document.createElement('canvas'); c.width=c.height=128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0, hex+'ff'); g.addColorStop(0.4, hex+'55'); g.addColorStop(1, hex+'00');
+  ctx.fillStyle=g; ctx.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);
+}
+function addGlow(position, color, scale){
+  const tex = makeGlowTexture(color);
+  const mat = new THREE.SpriteMaterial({map:tex, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false});
+  const sprite = new THREE.Sprite(mat);
+  sprite.position.copy(position);
+  sprite.scale.set(scale,scale,1);
+  scene.add(sprite);
+  return sprite;
+}
+ 
+/* ---- board floor with grid texture ---- */
+function makeGridTexture(){
+  const c = document.createElement('canvas'); c.width=c.height=512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0b1512'; ctx.fillRect(0,0,512,512);
+  ctx.strokeStyle = 'rgba(94,242,196,0.10)'; ctx.lineWidth = 1;
+  for(let i=0;i<=512;i+=32){
+    ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,512); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(512,i); ctx.stroke();
+  }
+  for(let i=0;i<40;i++){
+    ctx.fillStyle = Math.random()>0.5 ? 'rgba(94,242,196,0.16)' : 'rgba(255,180,84,0.12)';
+    const x = Math.floor(Math.random()*16)*32, y = Math.floor(Math.random()*16)*32;
+    ctx.fillRect(x+2,y+2,4,4);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 14);
+  return tex;
+}
+const floorGeo = new THREE.PlaneGeometry(18, 84);
+const floorMat = new THREE.MeshStandardMaterial({map:makeGridTexture(), color:0x9fb3ab, roughness:0.9, metalness:0.1});
+const floor = new THREE.Mesh(floorGeo, floorMat);
+floor.rotation.x = -Math.PI/2;
+floor.position.set(0, -1.3, -18);
+scene.add(floor);
+ 
+/* ---- procedural copper traces ---- */
+function buildTrace(startX, startZ, color){
+  const pts = [];
+  let x = startX, z = startZ;
+  pts.push(new THREE.Vector3(x, -1.28, z));
+  for(let i=0;i<6;i++){
+    if(Math.random()>0.5){ x += (Math.random()-0.5)*5; } else { z -= Math.random()*6+2; }
+    x = THREE.MathUtils.clamp(x,-8,8);
+    pts.push(new THREE.Vector3(x, -1.28, z));
+  }
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineBasicMaterial({color, transparent:true, opacity:0.55});
+  return new THREE.Line(geo, mat);
+}
+const traceGroup = new THREE.Group();
+for(let i=0;i<16;i++){
+  const startX = (Math.random()-0.5)*14;
+  const startZ = 6 - i*5.2;
+  const col = i%3===0 ? 0xffb454 : (i%3===1 ? 0x5ef2c4 : 0x9d8bff);
+  traceGroup.add(buildTrace(startX, startZ, col));
+}
+scene.add(traceGroup);
+ 
+/* ---- side rails ---- */
+[-8.6, 8.6].forEach(x=>{
+  const rail = new THREE.Mesh(
+    new THREE.BoxGeometry(0.15, 0.1, 84),
+    new THREE.MeshStandardMaterial({color:0x16261f, emissive:0x0e1a14})
+  );
+  rail.position.set(x, -1.25, -18);
+  scene.add(rail);
+});
+ 
+/* ---- components (event tracks) ---- */
+const EVENTS = [
+  { key:'hack', title:'HACKATHON', tag:'BUILD', color:0x5ef2c4,
+    format:'24HR SPRINT', team:'2–4', z:-6, x:-2.4, y:0.35,
+    desc:'Build a working product from zero, ship it, and defend it live in front of judges. No pre-built repos, no shortcuts — just twenty-four hours and whatever you can solder together in time.' },
+  { key:'robo', title:'ROBOTICS LEAGUE', tag:'COMPETE', color:0xffb454,
+    format:'ARENA MATCH', team:'3–5', z:-11, x:2.2, y:0.4,
+    desc:'Bring an autonomous bot or build one on-site. Battle it out on a custom obstacle arena across knockout rounds, judged on speed, accuracy, and how well it survives contact.' },
+  { key:'ai', title:'AI / ML LAB', tag:'TRAIN', color:0x9d8bff,
+    format:'LIVE LEADERBOARD', team:'1–3', z:-16, x:-2.6, y:0.5,
+    desc:'Train a model against a rolling dataset and climb a live leaderboard that updates every hour all weekend. Best accuracy at the final bell takes the track.' },
+  { key:'game', title:'GAME JAM', tag:'PLAY', color:0x5ef2c4,
+    format:'THEME DROP', team:'2–5', z:-21, x:2.4, y:0.35,
+    desc:'The theme drops at kickoff, playable build due 48 hours later. Any engine, any genre — you\'re judged on how well the game actually plays, not the pitch deck.' },
+  { key:'design', title:'DESIGN SPRINT', tag:'DESIGN', color:0xffb454,
+    format:'REAL BRIEF', team:'1–3', z:-26, x:-2.2, y:0.45,
+    desc:'Redesign a real, flawed product brief in 48 hours flat — flows, screens, and a working prototype. Judged by actual product designers, not a popularity vote.' },
+];
+ 
+function colorHex(int){ return '#'+int.toString(16).padStart(6,'0'); }
+ 
+function buildComponentMesh(key, color){
+  const group = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({color, emissive:color, emissiveIntensity:0.55, roughness:0.35, metalness:0.4});
+  if(key==='hack'){
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.3,0.22,1.3), mat);
+    group.add(body);
+    for(let i=-1;i<=1;i+=2){
+      for(let j=-2;j<=2;j+=1){
+        if(j===0) continue;
+        const pin = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,0.22), new THREE.MeshStandardMaterial({color:0xcfd8d3}));
+        pin.position.set(i*0.75, -0.02, j*0.22);
+        group.add(pin);
+      }
+    }
+  } else if(key==='robo'){
+    const coil = new THREE.Mesh(new THREE.TorusKnotGeometry(0.55,0.16,120,16), mat);
+    group.add(coil);
+  } else if(key==='ai'){
+    const crystal = new THREE.Mesh(new THREE.IcosahedronGeometry(0.72,0), mat);
+    group.add(crystal);
+  } else if(key==='game'){
+    const cap1 = new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.85,20), mat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5,0.05,10,32), new THREE.MeshStandardMaterial({color:0xe7f3ec, emissive:0x333333}));
+    ring.rotation.x = Math.PI/2; ring.position.y = 0.5;
+    group.add(cap1, ring);
+  } else if(key==='design'){
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.5,1.3,5), mat);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.16,12,12), new THREE.MeshStandardMaterial({color:0xffffff, emissive:color, emissiveIntensity:1}));
+    tip.position.y = 0.85;
+    group.add(spike, tip);
+  }
+  return group;
+}
+ 
+const componentMeshes = [];
+EVENTS.forEach(ev=>{
+  const mesh = buildComponentMesh(ev.key, ev.color);
+  mesh.position.set(ev.x, ev.y, ev.z);
+  mesh.userData = ev;
+  mesh.userData.baseY = ev.y;
+  mesh.userData.spin = 0.15 + Math.random()*0.25;
+  mesh.userData.phase = Math.random()*Math.PI*2;
+  scene.add(mesh);
+  addGlow(mesh.position, colorHex(ev.color), 2.2);
+  componentMeshes.push(mesh);
+});
+ 
+/* ================= CAMERA PATH ================= */
+const waypoints = [
+  new THREE.Vector3(0, 1.3, 9),
+  new THREE.Vector3(1.4, 1.5, 3),
+  new THREE.Vector3(-1.2, 1.6, -4),
+  new THREE.Vector3(1.6, 1.8, -11),
+  new THREE.Vector3(-1.6, 1.7, -18),
+  new THREE.Vector3(1.2, 1.9, -25),
+  new THREE.Vector3(-0.8, 2.0, -31),
+  new THREE.Vector3(0.6, 2.1, -37),
+  new THREE.Vector3(0, 2.3, -44),
+];
+const camCurve = new THREE.CatmullRomCurve3(waypoints, false, 'catmullrom', 0.2);
+camera.position.copy(waypoints[0]);
+ 
+const state = { t:0, mouseNX:0, mouseNY:0 };
+window.addEventListener('mousemove', e=>{
+  state.mouseNX = (e.clientX/innerWidth)*2-1;
+  state.mouseNY = (e.clientY/innerHeight)*2-1;
+});
+ 
+ScrollTrigger.create({
+  trigger: document.body,
+  start: 0,
+  end: 'max',
+  scrub: true,
+  onUpdate(self){ state.t = self.progress; }
+});
+ 
+/* ================= RAYCAST INTERACTION ================= */
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+let hovered = null;
+ 
+function updateNDC(x,y){
+  ndc.x = (x/innerWidth)*2-1;
+  ndc.y = -(y/innerHeight)*2+1;
+}
+window.addEventListener('mousemove', e=>updateNDC(e.clientX, e.clientY));
+ 
+function checkHover(){
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(componentMeshes, true);
+  if(hits.length){
+    let obj = hits[0].object;
+    while(obj.parent && !obj.userData.key) obj = obj.parent;
+    if(hovered !== obj){
+      hovered = obj;
+      canvas.style.cursor='pointer';
+      cursor.classList.add('hover');
+    }
+  } else if(hovered){
+    hovered = null;
+    canvas.style.cursor='default';
+    cursor.classList.remove('hover');
+  }
+}
+ 
+function openModal(info){
+  document.getElementById('modal-tag').textContent = info.tag;
+  document.getElementById('modal-title').textContent = info.title;
+  document.getElementById('modal-format').textContent = info.format;
+  document.getElementById('modal-team').textContent = info.team;
+  document.getElementById('modal-desc').textContent = info.desc;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal(){ document.getElementById('modal-overlay').classList.remove('open'); }
+document.getElementById('modal-close').addEventListener('click', closeModal);
+document.getElementById('modal-overlay').addEventListener('click', e=>{
+  if(e.target.id==='modal-overlay') closeModal();
+});
+ 
+canvas.addEventListener('click', ()=>{
+  if(hovered) openModal(hovered.userData);
+});
+canvas.addEventListener('touchstart', e=>{
+  const t = e.touches[0];
+  updateNDC(t.clientX, t.clientY);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(componentMeshes, true);
+  if(hits.length){
+    let obj = hits[0].object;
+    while(obj.parent && !obj.userData.key) obj = obj.parent;
+    openModal(obj.userData);
+  }
+}, {passive:true});
+ 
+/* ================= RESIZE ================= */
+window.addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+ 
+/* ================= RENDER LOOP ================= */
+const clock = new THREE.Clock();
+const lookTarget = new THREE.Vector3();
+const camTargetPos = new THREE.Vector3();
+ 
+function animate(){
+  requestAnimationFrame(animate);
+  const time = clock.getElapsedTime();
+ 
+  componentMeshes.forEach(m=>{
+    m.rotation.y += 0.006 + m.userData.spin*0.006;
+    m.position.y = m.userData.baseY + Math.sin(time*0.8 + m.userData.phase)*0.12;
+    const targetScale = (m===hovered) ? 1.22 : 1.0;
+    m.scale.lerp(new THREE.Vector3(targetScale,targetScale,targetScale), 0.15);
+  });
+ 
+  const t = THREE.MathUtils.clamp(state.t, 0, 1);
+  camCurve.getPointAt(t, camTargetPos);
+  camera.position.lerp(camTargetPos, reducedMotion ? 1 : 0.09);
+ 
+  camCurve.getPointAt(Math.min(t+0.035,1), lookTarget);
+  if(!reducedMotion){
+    lookTarget.x += state.mouseNX*0.7;
+    lookTarget.y += -state.mouseNY*0.35 + 1.2;
+  } else {
+    lookTarget.y += 1.2;
+  }
+  camera.lookAt(lookTarget);
+ 
+  // dynamic light + fog transitions across the journey
+  const warm = THREE.MathUtils.smoothstep(t, 0.75, 1.0);
+  amberLight.intensity = 2.2 + warm*3.5;
+  amberLight.position.z = -18 - t*20;
+  cyanLight.position.z = 4 - t*46;
+  const fogCol = new THREE.Color(VOID).lerp(new THREE.Color(0x140a06), warm*0.6);
+  scene.fog.color = fogCol;
+ 
+  checkHover();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
